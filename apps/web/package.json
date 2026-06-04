@@ -20,7 +20,7 @@
     "@trpc/client": "^11.0.0",
     "@trpc/react-query": "^11.0.0",
     "@trpc/server": "^11.0.0",
-    "better-auth": "^1.1.16",
+    "better-auth": "^1.6.11",
     "hls.js": "^1.5.20",
     "next": "^15.1.6",
     "react": "^19.0.0",
