@@ -16,24 +16,24 @@
     "@play/api": "workspace:*",
     "@play/shared": "workspace:*",
     "@play/theme": "workspace:*",
-    "@tanstack/react-query": "^5.62.0",
-    "@trpc/client": "^11.0.0",
-    "@trpc/react-query": "^11.0.0",
-    "@trpc/server": "^11.0.0",
-    "better-auth": "^1.1.16",
+    "@tanstack/react-query": "^5.101.2",
+    "@trpc/client": "^11.18.0",
+    "@trpc/react-query": "^11.18.0",
+    "@trpc/server": "^11.18.0",
+    "better-auth": "^1.6.22",
     "hls.js": "^1.5.20",
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.0.0",
+    "@tailwindcss/postcss": "^4.3.2",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
-    "postcss": "^8.5.1",
-    "sharp": "^0.34.5",
-    "tailwindcss": "^4.0.0",
+    "postcss": "^8.5.16",
+    "sharp": "^0.35.2",
+    "tailwindcss": "^4.3.2",
     "typescript": "^5.7.3"
   }
 }
