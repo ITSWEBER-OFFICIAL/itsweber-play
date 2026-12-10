@@ -12,6 +12,7 @@ coverage/
 .env.unraid.bak
 !.env.example
 !.env.production.example
+!.env.all-in-one.example
 
 # os
 .DS_Store
@@ -21,6 +22,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+*.code-workspace
 
 # logs
 *.log
@@ -41,7 +43,24 @@ build-aio.log
 image-transfer.log
 *.tsbuildinfo
 
-# local editor / tooling scratch
+# KI / Agents
+.claude/
+.continue/
+.agents/
+.cursorrules
+
+# Interne Dokumentation
+docs/internal/
+docs/audits/
+docs/release-prep/
+docs/previews/
+
+# Archiv
+_archive/
 
 # local infra notes (host-specific, untracked)
 config/
+
+# Lokale Vorschauen und Prüfprotokolle
+previews/
+docs/Routine Komplettcheck.md
