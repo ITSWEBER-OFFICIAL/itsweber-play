@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useSession, signOut } from "@/lib/auth-client";
@@ -9,19 +9,13 @@ import { InboxBell } from "@/components/inbox-bell";
 import { CreateButton } from "@/components/create-button";
 import { MobileDrawer } from "@/components/mobile-drawer";
 import { Icon } from "@/components/icon";
+import { sidebarHiddenFor } from "@/components/site-sidebar";
+import { toggleSidebar } from "@/lib/sidebar-state";
 
 // Fallback aufs ITSWEBER-Default-Logo, solange kein Admin-Upload vorliegt.
 // Per SSE-„theme:applied" wird der State live auf eine MinIO-Asset-URL getauscht.
 const DEFAULT_LOGO_URL =
   "https://itsweber.de/uploads/media/logos/media_d5e82b218f8b98cd.png";
-
-const NAV_LINKS = [
-  { href: "/", label: "Entdecken" },
-  { href: "/shorts", label: "Shorts" },
-  { href: "/channels", label: "Kanäle" },
-  { href: "/subs", label: "Abos" },
-  { href: "/library", label: "Bibliothek" },
-];
 
 export function SiteHeader({
   initialLogoUrl,
@@ -32,6 +26,51 @@ export function SiteHeader({
   const router = useRouter();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Handy: Suche klappt über die ganze Headerbreite auf.
+  const [mobileSearch, setMobileSearch] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
+  const hasSidebar = !sidebarHiddenFor(pathname);
+
+  // Taste „/“ springt in die Suche (ohne sichtbaren Hinweis im Feld).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (mobileSearch) mobileSearchRef.current?.focus();
+  }, [mobileSearch]);
+
+  useEffect(() => {
+    setMobileSearch(false);
+  }, [pathname]);
+
+  function submitSearch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = (
+      (e.currentTarget.elements.namedItem("q") as HTMLInputElement)?.value ?? ""
+    ).trim();
+    if (q.length === 0) return;
+    setMobileSearch(false);
+    router.push(`/search?q=${encodeURIComponent(q)}`);
+  }
+
+  function onMenuClick() {
+    // Ab Tablet-Breite steuert der Knopf die Seitenleiste, darunter den Drawer.
+    if (hasSidebar && window.matchMedia("(min-width: 768px)").matches) {
+      toggleSidebar();
+    } else {
+      setDrawerOpen(true);
+    }
+  }
 
   // SSR-Wert als Seed; bei SSE-Theme-Changes swappen wir das src ohne Reload.
   const [logoUrl, setLogoUrl] = useState<string>(
@@ -57,14 +96,35 @@ export function SiteHeader({
   const avatarChar = (user?.handle?.[0] ?? user?.name?.[0] ?? "?").toUpperCase();
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-background/70 backdrop-blur-md saturate-[1.5]">
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-3 px-3 sm:gap-5 sm:px-5 md:gap-7 md:px-8">
-        {/* Hamburger — nur Mobile */}
+    <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md saturate-[1.5]">
+      {mobileSearch && (
+        <form
+          role="search"
+          onSubmit={submitSearch}
+          className="absolute inset-0 z-10 flex h-[68px] items-center gap-2 bg-background px-2 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setMobileSearch(false)}
+            aria-label="Suche schließen"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-surface"
+          >
+            <Icon name="chevron-left" size={22} />
+          </button>
+          <SearchField inputRef={mobileSearchRef} />
+        </form>
+      )}
+
+      <div className="flex h-[68px] items-center gap-2 px-2 sm:gap-4 sm:px-4">
+        {/* Menü: Handy öffnet den Drawer, ab Tablet die Seitenleiste */}
         <button
           type="button"
-          onClick={() => setDrawerOpen(true)}
+          onClick={onMenuClick}
           aria-label="Menü öffnen"
-          className="grid h-10 w-10 place-items-center rounded-md text-foreground transition hover:bg-surface md:hidden"
+          className={
+            "grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-surface" +
+            (hasSidebar ? "" : " md:hidden")
+          }
         >
           <Icon name="menu" size={22} />
         </button>
@@ -72,86 +132,42 @@ export function SiteHeader({
         {/* Brand */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2.5 md:gap-3"
+          className="flex shrink-0 items-center gap-2 md:gap-2.5"
           aria-label="ITSWEBER Play Startseite"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={logoUrl}
             alt="ITSWEBER"
-            className="h-9 w-9 [filter:var(--logo-filter)] transition-[filter]"
+            className="h-8 w-8 [filter:var(--logo-filter)] transition-[filter] sm:h-9 sm:w-9"
           />
-          {/* Wortmarke voll auf allen Breakpoints */}
-          <span className="whitespace-nowrap bg-gradient-to-r from-foreground to-brand bg-clip-text text-[16px] font-bold tracking-tight text-transparent sm:text-[20px]">
+          <span className="whitespace-nowrap bg-gradient-to-r from-foreground to-brand bg-clip-text text-[16px] font-bold tracking-tight text-transparent sm:text-[19px]">
             ITSWEBER Play
-            <sup className="mono ml-1 align-super text-[9px] font-medium text-brand sm:ml-1.5 sm:text-[10px]">
+            <sup className="mono ml-1 hidden align-super text-[9px] font-medium text-brand sm:inline sm:text-[10px]">
               BETA
             </sup>
           </span>
         </Link>
 
-        {/* Nav-Links (desktop) */}
-        <div className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((l) => {
-            const active =
-              l.href === "/"
-                ? pathname === "/"
-                : pathname?.startsWith(l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={
-                  "rounded-md px-3.5 py-2 text-sm font-medium transition " +
-                  (active
-                    ? "bg-brand/10 text-brand"
-                    : "text-muted hover:bg-surface hover:text-foreground")
-                }
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Search */}
+        {/* Suche (ab Tablet), mittig und breit */}
         <form
           role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = (
-              (e.currentTarget.elements.namedItem("q") as HTMLInputElement)
-                ?.value ?? ""
-            ).trim();
-            if (q.length === 0) return;
-            router.push(`/search?q=${encodeURIComponent(q)}`);
-          }}
-          className="relative hidden flex-1 items-center md:flex"
+          onSubmit={submitSearch}
+          className="mx-auto hidden min-w-0 max-w-[680px] flex-1 px-2 md:flex lg:px-6"
         >
-          <svg
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-dim"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            name="q"
-            type="search"
-            placeholder="Videos, Kanäle, Tags durchsuchen …"
-            aria-label="Videos, Kanäle, Tags durchsuchen"
-            className="h-10 w-full max-w-[520px] rounded-full border border-border bg-surface pl-10 pr-14 text-sm text-foreground outline-none transition focus:border-brand focus:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--color-brand)_18%,transparent)]"
-          />
-          <kbd className="mono absolute right-3 rounded border border-border bg-surface-raised px-1.5 py-0.5 text-[11px] text-dim">
-            /
-          </kbd>
+          <SearchField inputRef={searchRef} />
         </form>
 
         {/* Actions — Mobile zeigt nur Bells + Avatar, Rest im Drawer */}
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 md:ml-0">
+          <button
+            type="button"
+            onClick={() => setMobileSearch(true)}
+            aria-label="Suche öffnen"
+            className="grid h-10 w-10 place-items-center rounded-full text-foreground transition hover:bg-surface md:hidden"
+          >
+            <Icon name="search" size={20} />
+          </button>
           {isPending ? (
             <span className="text-sm text-muted">…</span>
           ) : session ? (
@@ -220,5 +236,33 @@ export function SiteHeader({
         logoUrl={logoUrl}
       />
     </nav>
+  );
+}
+
+// Suchfeld mit Knopf rechts, gleiche Optik auf Desktop und Handy.
+function SearchField({
+  inputRef,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  return (
+    <div className="flex h-10 min-w-0 flex-1 overflow-hidden rounded-full border border-border bg-surface transition focus-within:border-brand focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--color-brand)_18%,transparent)]">
+      <input
+        ref={inputRef}
+        name="q"
+        type="search"
+        placeholder="Suchen"
+        aria-label="Videos, Kanäle und Tags durchsuchen"
+        enterKeyHint="search"
+        className="min-w-0 flex-1 bg-transparent pl-5 pr-3 text-[15px] text-foreground outline-none placeholder:text-dim"
+      />
+      <button
+        type="submit"
+        aria-label="Suchen"
+        className="grid w-14 shrink-0 place-items-center border-l border-border bg-surface-raised text-muted transition hover:text-foreground"
+      >
+        <Icon name="search" size={18} />
+      </button>
+    </div>
   );
 }
