@@ -6,6 +6,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { customAlphabet } from "nanoid";
 import { router, publicProcedure, protectedProcedure } from "../init";
+import { assertCanViewVideo } from "../visibility";
 
 const playlistSlug = customAlphabet(
   "23456789abcdefghijkmnpqrstuvwxyz",
@@ -224,6 +225,7 @@ export const playlistRouter = router({
         sessionUser.id,
         sessionUser.role,
       );
+      await assertCanViewVideo(ctx, input.videoId);
       const maxPos = await ctx.prisma.playlistItem.aggregate({
         where: { playlistId: input.playlistId },
         _max: { position: true },
@@ -273,6 +275,14 @@ export const playlistRouter = router({
         sessionUser.id,
         sessionUser.role,
       );
+      // Nur Items dieser Playlist umsortieren — sonst ließen sich über
+      // fremde itemIds Positionen in anderen Playlists verändern.
+      const owned = await ctx.prisma.playlistItem.count({
+        where: { id: { in: input.itemIds }, playlistId: input.playlistId },
+      });
+      if (owned !== new Set(input.itemIds).size) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Unbekannte Einträge in der Liste." });
+      }
       await ctx.prisma.$transaction(
         input.itemIds.map((id, idx) =>
           ctx.prisma.playlistItem.update({

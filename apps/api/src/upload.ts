@@ -35,7 +35,16 @@ export async function uploadHandler(
       .send({ error: "UNSUPPORTED_MEDIA_TYPE", hint: "Content-Type must be video/*" });
   }
 
-  const title = String(request.headers["x-upload-title"] ?? "Unbenanntes Video");
+  // Der Client schickt den Titel per encodeURIComponent (HTTP-Header sind
+  // ASCII). Hier dekodieren und begrenzen, sonst landen %C3%BC-Folgen in der DB.
+  const rawTitle = String(request.headers["x-upload-title"] ?? "");
+  let decodedTitle = rawTitle;
+  try {
+    decodedTitle = decodeURIComponent(rawTitle);
+  } catch {
+    // ungültige Kodierung: Rohwert übernehmen
+  }
+  const title = decodedTitle.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) || "Unbenanntes Video";
   // User-Intent vom Upload-Form. "short" → SHORT-Override beim Worker.
   const formatHeader = String(request.headers["x-upload-format"] ?? "").toLowerCase();
   const formatHint: "LONG" | "SHORT" | undefined =

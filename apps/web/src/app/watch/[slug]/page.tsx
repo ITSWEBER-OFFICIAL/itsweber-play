@@ -136,7 +136,11 @@ export default async function WatchPage({
         <script
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          // `<` maskieren: Titel/Beschreibung stammen vom Creator, ein
+          // `</script>` darin würde sonst aus dem JSON-LD-Block ausbrechen.
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
         />
       )}
       <WatchPageClient params={params} />

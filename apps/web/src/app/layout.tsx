@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+// Schriften lokal aus dem geist-Paket: der Build hängt so nicht an Google Fonts.
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -19,16 +21,8 @@ import {
   VENDOR_NAME,
 } from "@/lib/branding";
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist",
-  weight: ["400", "500", "600", "700", "800"],
-});
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-  weight: ["400", "500", "600"],
-});
+const geist = GeistSans;
+const geistMono = GeistMono;
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 

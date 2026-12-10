@@ -52,12 +52,14 @@ async function loadStatus(prisma: PrismaClient) {
   // Debug/Diagnose, ist aber kein Kriterium mehr für `required`.
   const bypassWithEnv = Boolean(initialAdminEmail) && userCount === 0;
   const required = !completed;
+  // Nach Abschluss nichts mehr preisgeben: Admin-E-Mail und Nutzerzahl
+  // braucht nur der Wizard, und der läuft nur vor dem Abschluss.
   return {
     completed,
     required,
-    bypassWithEnv,
-    userCount,
-    initialAdminEmail,
+    bypassWithEnv: completed ? false : bypassWithEnv,
+    userCount: completed ? null : userCount,
+    initialAdminEmail: completed ? null : initialAdminEmail,
     completedAt: settings.setupCompletedAt?.toISOString() ?? null,
   };
 }
@@ -143,6 +145,19 @@ export const setupRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await requireSetupOpen(ctx.prisma);
+
+      // Gibt es schon einen Admin (z. B. über INITIAL_ADMIN_EMAIL), darf der
+      // anonyme Wizard keinen weiteren anlegen.
+      const existingAdmin = await ctx.prisma.user.findFirst({
+        where: { role: "ADMIN" },
+        select: { id: true },
+      });
+      if (existingAdmin) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Es gibt bereits einen Admin. Bitte dort anmelden.",
+        });
+      }
 
       // Race-Schutz: zwei parallele Wizard-Tabs könnten gleichzeitig
       // submitten. Wir prüfen Konflikte (bereits vergebene E-Mail/Handle)

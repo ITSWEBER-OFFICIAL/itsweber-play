@@ -22,6 +22,8 @@
 ARG S6_OVERLAY_VERSION=3.2.0.2
 ARG WHISPER_VERSION=1.7.6
 ARG NODE_MAJOR=22
+ARG MINIO_RELEASE=RELEASE.2025-10-15T17-29-55Z
+ARG MC_RELEASE=RELEASE.2025-08-13T08-35-41Z
 
 # ── whisper-cli build stage ──────────────────────────────────────────
 FROM debian:bookworm-slim AS whisper-build
@@ -37,6 +39,18 @@ RUN curl -fL "https://github.com/ggerganov/whisper.cpp/archive/refs/tags/v${WHIS
         -DWHISPER_BUILD_TESTS=OFF \
         -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --target whisper-cli -j"$(nproc)"
+
+# ── MinIO + mc build stage ───────────────────────────────────────────
+# MinIO verteilt seit Ende 2025 keine fertigen Binaries mehr (dl.min.io
+# liefert 410). Deshalb aus dem Quellcode des letzten Releases bauen.
+FROM golang:1.24-bookworm AS minio-build
+ARG MINIO_RELEASE
+ARG MC_RELEASE
+ENV CGO_ENABLED=0
+RUN git clone --depth 1 --branch "${MINIO_RELEASE}" https://github.com/minio/minio.git /src/minio \
+    && cd /src/minio && go build -trimpath -ldflags "-s -w" -o /out/minio . \
+    && git clone --depth 1 --branch "${MC_RELEASE}" https://github.com/minio/mc.git /src/mc \
+    && cd /src/mc && go build -trimpath -ldflags "-s -w" -o /out/mc .
 
 # ── Node build stage (Monorepo + Next.js standalone) ─────────────────
 FROM node:22-slim AS node-build
@@ -118,10 +132,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && corepack enable && corepack prepare pnpm@9.12.0 --activate
 
 # MinIO + mc-Client (static binaries, kein apt-repo nötig)
-RUN curl -fL https://dl.min.io/server/minio/release/linux-amd64/minio -o /usr/local/bin/minio \
-    && chmod +x /usr/local/bin/minio \
-    && curl -fL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc \
-    && chmod +x /usr/local/bin/mc
+COPY --from=minio-build /out/minio /usr/local/bin/minio
+COPY --from=minio-build /out/mc /usr/local/bin/mc
 
 # yt-dlp (self-updating static binary)
 RUN curl -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
@@ -164,8 +176,8 @@ ENV NODE_ENV=production \
     WHISPER_PATH=/usr/local/bin/whisper-cli
 
 # Healthcheck gegen Nginx (antwortet /health mit 200 OK, siehe play.conf).
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
-    CMD curl -fsS http://127.0.0.1:3000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:3000/health && curl -fsS http://127.0.0.1:3000/health/api || exit 1
 
 EXPOSE 3000
 VOLUME ["/data"]

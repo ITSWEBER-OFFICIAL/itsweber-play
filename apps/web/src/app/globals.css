@@ -2,6 +2,12 @@
 @import "../../node_modules/@play/theme/dist/primitives.css";
 @import "../../node_modules/@play/theme/styles/semantic.css";
 
+/* Alter Variablenname aus next/font/google, falls Theme-Presets oder
+   Custom-CSS in der Datenbank ihn noch nutzen. */
+:root {
+  --font-geist: var(--font-geist-sans);
+}
+
 /* Body-Hintergrund: zwei Radial-Gradients mit Teal-Tint für Tiefe.
    Muss hier (nicht via @theme) stehen, weil Tailwind v4 keinen Multi-Layer-
    Background-Utility hat. */
@@ -19,7 +25,7 @@ body {
     ),
     var(--color-background);
   color: var(--color-foreground);
-  font-family: var(--font-geist), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-feature-settings: normal;
 }
 

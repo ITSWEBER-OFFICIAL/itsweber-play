@@ -2,14 +2,10 @@ import type { Metadata } from "next";
 import { Providers } from "../providers";
 import { ThemeSync } from "@/components/theme-sync";
 import { fetchTheme, buildThemeVarsCss } from "@/lib/theme-ssr";
-import { Geist } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
 import "../globals.css";
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist",
-  weight: ["400", "500", "600", "700"],
-});
+const geist = GeistSans;
 
 export const metadata: Metadata = {
   title: "ITSWEBER Play",

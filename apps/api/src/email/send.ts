@@ -13,6 +13,15 @@ const PUBLIC_URL = process.env.PUBLIC_URL ?? "http://localhost:3000";
 
 type DomainVars<T extends TemplateName> = Omit<TemplateVars[T], "siteName" | "siteUrl">;
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function interpolate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
 }
@@ -46,8 +55,13 @@ export async function sendMail<T extends TemplateName>(opts: {
   // totalSubscribers kann number sein — in String konvertieren
   const stringVars = Object.fromEntries(Object.entries(allVars).map(([k, v]) => [k, String(v)]));
 
-  const subject = interpolate(dbTpl.subject, stringVars);
-  const html = interpolate(dbTpl.htmlBody, stringVars);
+  const subject = interpolate(dbTpl.subject, stringVars).replace(/[\r\n]+/g, " ");
+  // Variablen wie displayName stammen vom Nutzer: im HTML-Teil maskieren,
+  // sonst lässt sich über den Namen Phishing-HTML in echte Mails schleusen.
+  const htmlVars = Object.fromEntries(
+    Object.entries(stringVars).map(([k, v]) => [k, escapeHtml(v)]),
+  );
+  const html = interpolate(dbTpl.htmlBody, htmlVars);
   const text = interpolate(dbTpl.textBody, stringVars);
 
   const { transporter, fromName, fromAddress, configured } = await getTransport();

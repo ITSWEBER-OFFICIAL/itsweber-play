@@ -14,7 +14,11 @@ export async function createContext({ req }: CreateFastifyContextOptions) {
     }
   }
 
-  const session = await auth.api.getSession({ headers });
+  const raw = await auth.api.getSession({ headers });
+  // Sicherheitsnetz: eine noch existierende Session eines gesperrten Users
+  // wird wie „nicht angemeldet“ behandelt.
+  const session =
+    raw && (raw.user as { banned?: boolean }).banned ? null : raw;
   return { prisma, session };
 }
 

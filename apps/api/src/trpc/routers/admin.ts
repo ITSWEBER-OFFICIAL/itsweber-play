@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { execFile } from "child_process";
 import { ROLES, VISIBILITIES, type Visibility } from "@play/shared";
+import { removeVideoObjects } from "@play/storage";
 import { router, adminProcedure } from "../init";
 import { invalidateTransport, testTransport } from "../../email/transport.js";
 import { sendMail } from "../../email/send.js";
@@ -169,6 +170,9 @@ export const adminRouter = router({
       .input(z.object({ id: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
         await ctx.prisma.video.delete({ where: { id: input.id } });
+        removeVideoObjects(input.id).catch((err) =>
+          console.warn("[admin.videos.delete] Storage-Cleanup fehlgeschlagen:", err),
+        );
         return { ok: true as const };
       }),
   }),

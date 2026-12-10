@@ -15,6 +15,15 @@ const API_URL = process.env.API_URL ?? "http://localhost:4000";
 const PUBLIC_URL = process.env.PUBLIC_URL ?? "http://localhost:3000";
 const INITIAL_ADMIN_EMAIL = process.env.INITIAL_ADMIN_EMAIL;
 
+// Muss mit dem Muster im Registrierungsformular übereinstimmen.
+const HANDLE_PATTERN = /^[a-z0-9_-]{3,30}$/;
+// Handles, die als Kanal-Slug mit App-Routen oder Rollen verwechselt werden.
+const RESERVED_HANDLES = new Set([
+  "admin", "administrator", "api", "auth", "login", "logout", "register",
+  "settings", "studio", "support", "system", "root", "moderator", "help",
+  "play", "itsweber", "null", "undefined",
+]);
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   secret: AUTH_SECRET,
@@ -77,13 +86,19 @@ export const auth = betterAuth({
     },
     additionalFields: {
       handle: { type: "string", required: true },
-      role: { type: "string", defaultValue: "CREATOR" },
-      banned: { type: "boolean", defaultValue: false },
+      // input: false — sonst nimmt Better Auth die Felder aus dem Request-Body
+      // von sign-up und update-user an, und jeder könnte sich selbst zum
+      // ADMIN machen oder die eigene Sperre aufheben.
+      role: { type: "string", defaultValue: "CREATOR", input: false },
+      banned: { type: "boolean", defaultValue: false, input: false },
     },
   },
 
   advanced: {
     cookiePrefix: "play",
+    // baseURL ist die interne HTTP-Adresse der API. Better Auth würde daraus
+    // Cookies ohne Secure-Flag ableiten — maßgeblich ist aber die öffentliche URL.
+    useSecureCookies: PUBLIC_URL.startsWith("https://"),
   },
 
   // Post-Registration-Hook:
@@ -91,17 +106,79 @@ export const auth = betterAuth({
   //  1) wenn die erste registrierte E-Mail == INITIAL_ADMIN_EMAIL → role=ADMIN
   //  2) jedem User wird ein Default-Channel (slug = handle) angelegt
   databaseHooks: {
+    // Gesperrte (und gelöschte, die intern ebenfalls banned=true tragen)
+    // bekommen keine neue Session. setBan löscht bestehende Sessions.
+    session: {
+      create: {
+        before: async (session) => {
+          const typed = session as unknown as { userId: string };
+          const owner = await prisma.user.findUnique({
+            where: { id: typed.userId },
+            select: { banned: true },
+          });
+          if (owner?.banned) {
+            throw new APIError("FORBIDDEN", {
+              message: "Dieses Konto ist gesperrt.",
+              code: "ACCOUNT_BANNED",
+            });
+          }
+        },
+      },
+    },
     user: {
+      // Handle (= Kanal-Slug) ist nach der Registrierung fest. update-user
+      // würde ihn sonst ungeprüft überschreiben (Sonderzeichen, Dubletten).
+      // role/banned zusätzlich hier sperren, falls input:false umgangen wird.
+      update: {
+        // Better Auth mischt die Rückgabe mit den Originaldaten, Entfernen
+        // reicht daher nicht: solche Änderungen werden abgelehnt.
+        before: async (data) => {
+          const d = data as Record<string, unknown>;
+          if ("handle" in d || "role" in d || "banned" in d) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Dieses Feld lässt sich hier nicht ändern.",
+              code: "FIELD_NOT_EDITABLE",
+            });
+          }
+          return { data };
+        },
+      },
       create: {
         before: async (user) => {
-          const typed = user as unknown as { email: string };
+          const typed = user as unknown as { email: string; handle?: string };
+          // Handle vor dem Insert prüfen: sonst endet ein doppelter Handle
+          // als generisches FAILED_TO_CREATE_USER, und ein Handle, der schon
+          // als Kanal-Slug existiert, lässt den after-Hook scheitern
+          // (User ohne Kanal).
+          const handle = (typed.handle ?? "").trim().toLowerCase();
+          if (!HANDLE_PATTERN.test(handle)) {
+            throw new APIError("BAD_REQUEST", {
+              message:
+                "Der Handle braucht 3 bis 30 Zeichen: Kleinbuchstaben, Ziffern, - oder _.",
+              code: "HANDLE_INVALID",
+            });
+          }
+          const [userTaken, channelTaken] = await Promise.all([
+            prisma.user.findUnique({ where: { handle }, select: { id: true } }),
+            prisma.channel.findUnique({ where: { slug: handle }, select: { id: true } }),
+          ]);
+          const isInitialAdmin =
+            Boolean(INITIAL_ADMIN_EMAIL) && typed.email === INITIAL_ADMIN_EMAIL;
+          if (
+            userTaken ||
+            channelTaken ||
+            (RESERVED_HANDLES.has(handle) && !isInitialAdmin)
+          ) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Dieser Handle ist schon vergeben.",
+              code: "HANDLE_TAKEN",
+            });
+          }
+
           // Bootstrapping: Initial-Admin darf sich immer registrieren,
           // unabhängig vom Mode — sonst locked man sich versehentlich aus.
-          if (
-            INITIAL_ADMIN_EMAIL &&
-            typed.email === INITIAL_ADMIN_EMAIL
-          ) {
-            return;
+          if (isInitialAdmin) {
+            return { data: { ...user, handle } };
           }
           const settings = await prisma.siteSettings
             .findUnique({
@@ -124,6 +201,7 @@ export const auth = betterAuth({
               code: "INVITE_REQUIRED",
             });
           }
+          return { data: { ...user, handle } };
         },
         after: async (user) => {
           const typed = user as unknown as {
