@@ -224,6 +224,40 @@ function SectionPopular({ videos }: { videos: VideoItem[] }) {
   );
 }
 
+function SectionPlaylists({ channelId }: { channelId: string }) {
+  const query = trpc.playlist.byChannel.useQuery({ channelId });
+  // Nur öffentliche Playlists, auch wenn der Viewer mehr sehen dürfte.
+  const playlists = (query.data ?? []).filter((p) => p.visibility === "PUBLIC");
+  if (!playlists.length) return null;
+  return (
+    <section id="playlists">
+      <h2 className="mb-4 text-lg font-bold tracking-tight">Playlists</h2>
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {playlists.map((p) => (
+          <li key={p.id}>
+            <Link
+              href={`/playlist/${p.slug}`}
+              className="block rounded-xl border border-border bg-surface p-4 transition hover:border-border-strong hover:bg-surface-raised"
+            >
+              <h3 className="line-clamp-2 text-[15px] font-semibold leading-tight">
+                {p.title}
+              </h3>
+              {p.description && (
+                <p className="mt-1 line-clamp-2 text-xs text-muted">
+                  {p.description}
+                </p>
+              )}
+              <p className="mono mt-3 text-[11px] text-dim">
+                {p._count.items} {p._count.items === 1 ? "Video" : "Videos"}
+              </p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function SectionCommunity({ channelSlug }: { channelSlug: string }) {
   return (
     <section id="community">
@@ -337,7 +371,17 @@ export function ChannelPageClient({
   const { isOwnerOrAdmin } = rawData;
 
   const accent = channel.accentColor ?? null;
-  const sectionOrder = sanitizeOrder(channel.sectionOrder);
+  const baseOrder = sanitizeOrder(channel.sectionOrder);
+  // Kanäle mit älterer Reihenfolge ohne "playlists" bekommen den Abschnitt
+  // vor Community/Über den Kanal eingefügt.
+  const sectionOrder = baseOrder.includes("playlists")
+    ? baseOrder
+    : (() => {
+        const idx = baseOrder.findIndex((k) => k === "community" || k === "about");
+        return idx === -1
+          ? [...baseOrder, "playlists"]
+          : [...baseOrder.slice(0, idx), "playlists", ...baseOrder.slice(idx)];
+      })();
   const avatarChar = channel.displayName[0]?.toUpperCase() ?? "?";
   const isSubscribed = subscriptionStatus.data?.subscribed === true;
   const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
@@ -369,6 +413,8 @@ export function ChannelPageClient({
         return <SectionShorts key="shorts" videos={videos} />;
       case "popular":
         return <SectionPopular key="popular" videos={videos} />;
+      case "playlists":
+        return <SectionPlaylists key="playlists" channelId={channel.id} />;
       case "community":
         return <SectionCommunity key="community" channelSlug={channel.slug} />;
       case "about":

@@ -109,12 +109,15 @@ export const videoRouter = router({
           format: z.enum(["ALL", "LONG", "SHORT"]).default("LONG"),
           // Cursor-Pagination: ID des letzten geladenen Videos.
           cursor: z.string().optional(),
+          // "latest" (Default) = neueste zuerst, "popular" = meiste Aufrufe.
+          sort: z.enum(["latest", "popular"]).default("latest"),
         })
         .optional(),
     )
     .query(async ({ ctx, input }) => {
       const limit = input?.limit ?? 20;
       const format = input?.format ?? "LONG";
+      const sort = input?.sort ?? "latest";
       const cursor = input?.cursor;
       return ctx.prisma.video.findMany({
         where: {
@@ -122,7 +125,10 @@ export const videoRouter = router({
           status: "LIVE",
           ...(format !== "ALL" ? { format } : {}),
         },
-        orderBy: { publishedAt: "desc" },
+        orderBy:
+          sort === "popular"
+            ? [{ viewCount: "desc" }, { id: "desc" }]
+            : [{ publishedAt: "desc" }, { id: "desc" }],
         take: limit,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {

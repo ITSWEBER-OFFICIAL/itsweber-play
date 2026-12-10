@@ -40,6 +40,19 @@ export function SubscribeButton({
     onError: (err) => toast.error(err.message),
   });
 
+  const setNotify = trpc.subscription.setNotify.useMutation({
+    onSuccess: (_res, vars) => {
+      utils.subscription.isSubscribed.invalidate({ channelId });
+      utils.subscription.list.invalidate();
+      toast.success(
+        vars.notify
+          ? "Benachrichtigungen aktiviert"
+          : "Benachrichtigungen deaktiviert",
+      );
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   if (isOwn) {
     return (
       <span className="mono rounded-md border border-border bg-surface px-3 py-1.5 text-[11px] uppercase tracking-wider text-dim">
@@ -71,8 +84,15 @@ export function SubscribeButton({
       ? ({ background: accentColor, boxShadow: `0 0 0 3px ${accentColor}44` } as React.CSSProperties)
       : undefined;
 
+  const notifyOn =
+    status.data?.subscribed === true && status.data.notify === true;
+  const notifyLabel = notifyOn
+    ? "Benachrichtigungen ausschalten"
+    : "Benachrichtigungen einschalten";
+
   return (
-    // eslint-disable-next-line react/forbid-dom-props
+    <span className="inline-flex items-center gap-2">
+    {/* eslint-disable-next-line react/forbid-dom-props */}
     <button
       type="button"
       disabled={status.isPending || toggle.isPending}
@@ -105,5 +125,26 @@ export function SubscribeButton({
         </>
       )}
     </button>
+    {subscribed && (
+      <button
+        type="button"
+        disabled={setNotify.isPending}
+        onClick={() => setNotify.mutate({ channelId, notify: !notifyOn })}
+        aria-pressed={notifyOn}
+        aria-label={notifyLabel}
+        title={notifyLabel}
+        className={
+          "inline-flex items-center justify-center rounded-md border transition disabled:opacity-60 " +
+          (notifyOn
+            ? "border-brand bg-brand/15 text-brand"
+            : "border-border-strong bg-surface text-muted hover:text-foreground") +
+          " " +
+          (size === "sm" ? "h-[30px] w-[30px]" : "h-[38px] w-[38px]")
+        }
+      >
+        <Icon name="bell" size={size === "sm" ? 13 : 16} />
+      </button>
+    )}
+    </span>
   );
 }

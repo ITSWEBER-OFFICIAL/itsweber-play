@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { trpc } from "@/lib/trpc";
 import {
   APP_NAME,
   APP_VERSION,
@@ -31,11 +32,22 @@ const HIDDEN_ON_PATHS = ["/shorts"];
 
 export function SiteFooter() {
   const pathname = usePathname();
+  const customPages = trpc.staticPage.listFooter.useQuery();
   if (HIDDEN_ON_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return null;
   }
 
   const homeHref = PRODUCT_HOMEPAGE || "/";
+
+  // Eigene Seiten aus dem CMS zusätzlich zu den festen Links. Seiten mit
+  // einem Slug der festen Links (impressum, agb, …) nicht doppelt zeigen.
+  const fixedHrefs = new Set(FOOTER_LINKS.map((l) => l.href));
+  const links = [
+    ...FOOTER_LINKS,
+    ...(customPages.data ?? [])
+      .filter((p) => !fixedHrefs.has(`/${p.slug}`))
+      .map((p) => ({ href: `/p/${p.slug}`, label: p.title })),
+  ];
 
   return (
     <footer className="mt-24 border-t border-border py-8 text-sm text-dim">
@@ -50,7 +62,7 @@ export function SiteFooter() {
           <span className="mono text-[11px] opacity-70">{APP_VERSION}</span>
 
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            {FOOTER_LINKS.map((l) => (
+            {links.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
