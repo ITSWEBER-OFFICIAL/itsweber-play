@@ -10,7 +10,7 @@ export interface VideoCardData {
   durationSec: number | null;
   viewCount: number;
   publishedAt: Date | string | null;
-  channel: { slug: string; displayName: string; avatarUrl: string | null };
+  channel: { slug: string; displayName: string; avatarUrl?: string | null };
 }
 
 export function formatDuration(sec: number | null): string | null {
