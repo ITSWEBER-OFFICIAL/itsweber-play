@@ -49,7 +49,7 @@ function LoginForm() {
         </p>
       </header>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
         <label className="block space-y-1">
           <span className="text-xs uppercase tracking-wider text-muted">E-Mail</span>
           <input

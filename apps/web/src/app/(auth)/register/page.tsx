@@ -39,6 +39,14 @@ export default function RegisterPage() {
       setError("Der Handle braucht 3 bis 30 Zeichen: Kleinbuchstaben, Ziffern, - oder _.");
       return;
     }
+    if (!displayName.trim()) {
+      setError("Bitte einen Anzeigenamen eingeben.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Bitte eine gültige E-Mail-Adresse eingeben.");
+      return;
+    }
     if (password.length < 10) {
       setError("Das Passwort braucht mindestens 10 Zeichen.");
       return;
@@ -71,7 +79,9 @@ export default function RegisterPage() {
         </p>
       </header>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      {/* noValidate: eigene deutsche Meldungen statt der Browser-Tooltips,
+          die auf Handys oft kaum sichtbar sind. */}
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
         <label className="block space-y-1">
           <span className="text-xs uppercase tracking-wider text-muted">
             Anzeigename
