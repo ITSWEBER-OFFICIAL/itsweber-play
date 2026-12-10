@@ -5,15 +5,22 @@ import { useParams } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { VideoCard } from "@/components/video-card";
 import { Icon, type IconName } from "@/components/icon";
+import { CategoryChipsBlock } from "@/components/blocks/category-chips-block";
 
 export default function CategoryPage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
 
-  const result = trpc.category.getBySlug.useQuery({ slug });
+  const result = trpc.category.getBySlug.useQuery({
+    slug,
+    format: "ALL",
+  });
 
   return (
     <main className="mx-auto max-w-[1440px] px-6 py-8 md:px-8">
+      <div className="mb-6">
+        <CategoryChipsBlock config={{}} />
+      </div>
       {result.isPending ? (
         <p className="text-muted">Lädt …</p>
       ) : result.error ? (

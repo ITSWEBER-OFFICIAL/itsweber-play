@@ -9,6 +9,7 @@ import { InboxBell } from "@/components/inbox-bell";
 import { CreateButton } from "@/components/create-button";
 import { MobileDrawer } from "@/components/mobile-drawer";
 import { Icon } from "@/components/icon";
+import { SearchField } from "@/components/search-field";
 import { sidebarHiddenFor } from "@/components/site-sidebar";
 import { toggleSidebar } from "@/lib/sidebar-state";
 
@@ -236,33 +237,5 @@ export function SiteHeader({
         logoUrl={logoUrl}
       />
     </nav>
-  );
-}
-
-// Suchfeld mit Knopf rechts, gleiche Optik auf Desktop und Handy.
-function SearchField({
-  inputRef,
-}: {
-  inputRef: React.RefObject<HTMLInputElement | null>;
-}) {
-  return (
-    <div className="flex h-10 min-w-0 flex-1 overflow-hidden rounded-full border border-border bg-surface transition focus-within:border-brand focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--color-brand)_18%,transparent)]">
-      <input
-        ref={inputRef}
-        name="q"
-        type="search"
-        placeholder="Suchen"
-        aria-label="Videos, Kanäle und Tags durchsuchen"
-        enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent pl-5 pr-3 text-[15px] text-foreground outline-none placeholder:text-dim"
-      />
-      <button
-        type="submit"
-        aria-label="Suchen"
-        className="grid w-14 shrink-0 place-items-center border-l border-border bg-surface-raised text-muted transition hover:text-foreground"
-      >
-        <Icon name="search" size={18} />
-      </button>
-    </div>
   );
 }

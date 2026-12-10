@@ -35,6 +35,7 @@ function Categories() {
   const update = trpc.category.update.useMutation({
     onSuccess: () => {
       invalidate();
+      setEditId(null);
       toast.success("Kategorie aktualisiert");
     },
     onError: (err) => toast.error(err.message),
@@ -52,6 +53,28 @@ function Categories() {
   const [icon, setIcon] = useState<IconName | "">("");
   const [description, setDescription] = useState("");
   const [order, setOrder] = useState(100);
+
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editIcon, setEditIcon] = useState<IconName | "">("");
+  const [editDescription, setEditDescription] = useState("");
+
+  function submitCreate() {
+    const s = slug.trim();
+    if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(s)) {
+      toast.error(
+        "Der Slug darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+      );
+      return;
+    }
+    create.mutate({
+      slug: s,
+      name: name.trim(),
+      icon: icon.trim() || null,
+      description: description.trim() || null,
+      order,
+    });
+  }
 
   function resetForm() {
     setSlug("");
@@ -131,15 +154,7 @@ function Categories() {
           <button
             type="button"
             disabled={!slug || !name || create.isPending}
-            onClick={() =>
-              create.mutate({
-                slug: slug.trim(),
-                name: name.trim(),
-                icon: icon.trim() || null,
-                description: description.trim() || null,
-                order,
-              })
-            }
+            onClick={submitCreate}
             className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-neutral-900 transition hover:bg-brand-hover disabled:opacity-50"
           >
             + Anlegen
@@ -167,7 +182,7 @@ function Categories() {
             {list.data!.map((c) => (
               <li
                 key={c.id}
-                className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+                className="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0"
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-surface-raised text-brand">
                   {c.icon ? (
@@ -196,6 +211,18 @@ function Categories() {
                 <button
                   type="button"
                   onClick={() => {
+                    setEditId(editId === c.id ? null : c.id);
+                    setEditName(c.name);
+                    setEditIcon((c.icon as IconName | null) ?? "");
+                    setEditDescription(c.description ?? "");
+                  }}
+                  className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted transition hover:border-border-strong hover:text-foreground"
+                >
+                  Bearbeiten
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     if (
                       window.confirm(
                         `Kategorie „${c.name}" löschen? Videos verlieren nur die Zuordnung.`,
@@ -208,6 +235,64 @@ function Categories() {
                 >
                   Löschen
                 </button>
+                {editId === c.id && (
+                  <div className="w-full space-y-3 rounded-md border border-border bg-surface-raised p-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <Input
+                        label="Name"
+                        value={editName}
+                        onChange={setEditName}
+                      />
+                      <label className="block text-xs">
+                        <span className="mb-1 block text-muted">Icon</span>
+                        <select
+                          aria-label="Icon"
+                          value={editIcon}
+                          onChange={(e) =>
+                            setEditIcon(e.target.value as IconName | "")
+                          }
+                          className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-foreground"
+                        >
+                          <option value="">— kein Icon —</option>
+                          {CATEGORY_ICONS.map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <Input
+                      label="Beschreibung (optional)"
+                      value={editDescription}
+                      onChange={setEditDescription}
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={!editName.trim() || update.isPending}
+                        onClick={() =>
+                          update.mutate({
+                            id: c.id,
+                            name: editName.trim(),
+                            icon: editIcon || null,
+                            description: editDescription.trim() || null,
+                          })
+                        }
+                        className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-neutral-900 transition hover:bg-brand-hover disabled:opacity-50"
+                      >
+                        Speichern
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditId(null)}
+                        className="rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-surface-hover"
+                      >
+                        Abbrechen
+                      </button>
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

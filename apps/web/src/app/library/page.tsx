@@ -90,7 +90,10 @@ function Library() {
                   Verlauf löschen
                 </button>
               )}
-              <Link href="#" className="text-sm text-brand hover:underline">
+              <Link
+                href="/library/history"
+                className="text-sm text-brand hover:underline"
+              >
                 Alle →
               </Link>
             </div>
@@ -112,7 +115,10 @@ function Library() {
         <section>
           <header className="mb-4 flex items-end justify-between">
             <h2 className="text-lg font-bold">Später ansehen</h2>
-            <Link href="#" className="text-sm text-brand hover:underline">
+            <Link
+              href="/library/watch-later"
+              className="text-sm text-brand hover:underline"
+            >
               Alle →
             </Link>
           </header>

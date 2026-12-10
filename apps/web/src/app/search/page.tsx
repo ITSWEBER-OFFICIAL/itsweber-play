@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { VideoCard } from "@/components/video-card";
+import { Icon } from "@/components/icon";
 
 export default function SearchPage() {
   return (
@@ -84,6 +85,37 @@ function SearchContent() {
                         <div className="mono text-[10px] text-dim">
                           @{c.slug} · {c._count.videos} Videos ·{" "}
                           {c._count.subscriptions} Abos
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Playlists */}
+          {result.data.playlists.length > 0 && (
+            <section>
+              <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-muted">
+                Playlists ({result.data.playlists.length})
+              </h2>
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {result.data.playlists.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      href={`/playlist/${p.slug}`}
+                      className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition hover:border-brand/40"
+                    >
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-raised text-muted">
+                        <Icon name="list" size={20} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold text-foreground">
+                          {p.title}
+                        </div>
+                        <div className="mono truncate text-[10px] text-dim">
+                          {p.channel.displayName} · {p._count.items} Videos
                         </div>
                       </div>
                     </Link>
