@@ -3,7 +3,7 @@
 import { Suspense, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StudioGate } from "@/components/studio-gate";
-import { API_URL } from "@/lib/trpc";
+import { API_URL, trpc } from "@/lib/trpc";
 import { toast } from "@/lib/toast";
 import { FormatToggle } from "@/components/format-toggle";
 import { SourceToggle } from "@/components/source-toggle";
@@ -15,6 +15,7 @@ function uploadWithProgress(
   file: File,
   title: string,
   format: "LONG" | "SHORT",
+  categoryId: string,
   onProgress: (pct: number) => void,
 ): Promise<{ videoId: string; slug: string; status: string }> {
   return new Promise((resolve, reject) => {
@@ -24,6 +25,7 @@ function uploadWithProgress(
     xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
     xhr.setRequestHeader("X-Upload-Title", encodeURIComponent(title));
     xhr.setRequestHeader("X-Upload-Format", format === "SHORT" ? "short" : "long");
+    xhr.setRequestHeader("X-Upload-Category", categoryId);
 
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable) {
@@ -70,6 +72,12 @@ function UploadForm() {
   const [progress, setProgress] = useState(0);
   const [isUploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // null = noch nicht angefasst, dann gilt der Default aus den Site-Settings.
+  const [pickedCategory, setPickedCategory] = useState<string | null>(null);
+  const categories = trpc.category.list.useQuery();
+  const siteSettings = trpc.siteSettings.get.useQuery();
+  const categoryId =
+    pickedCategory ?? siteSettings.data?.defaultCategoryId ?? "";
 
   function onFileChange(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
@@ -90,6 +98,7 @@ function UploadForm() {
         file,
         title,
         isShort ? "SHORT" : "LONG",
+        categoryId,
         setProgress,
       );
       toast.success("Upload komplett — Transcoding läuft");
@@ -140,6 +149,27 @@ function UploadForm() {
             className="w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-brand"
           />
         </label>
+
+        {categories.data && categories.data.length > 0 && (
+          <label className="block space-y-1">
+            <span className="text-xs uppercase tracking-wider text-muted">
+              Kategorie
+            </span>
+            <select
+              value={categoryId}
+              onChange={(e) => setPickedCategory(e.target.value)}
+              disabled={isUploading}
+              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-brand"
+            >
+              <option value="">— keine Kategorie —</option>
+              {categories.data.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="block space-y-1">
           <span className="text-xs uppercase tracking-wider text-muted">

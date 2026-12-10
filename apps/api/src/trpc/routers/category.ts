@@ -80,12 +80,22 @@ export const categoryRouter = router({
         slug: z.string().regex(SLUG_RE),
         name: z.string().trim().min(1).max(60),
         description: z.string().max(280).nullable().optional(),
-        icon: z.string().max(8).nullable().optional(),
+        icon: z.string().max(40).nullable().optional(),
         order: z.number().int().min(0).max(9999).default(100),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.prisma.category.create({
+    .mutation(async ({ ctx, input }) => {
+      const exists = await ctx.prisma.category.findUnique({
+        where: { slug: input.slug },
+        select: { id: true },
+      });
+      if (exists) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Dieser Slug ist bereits vergeben.",
+        });
+      }
+      return ctx.prisma.category.create({
         data: {
           slug: input.slug,
           name: input.name,
@@ -93,8 +103,8 @@ export const categoryRouter = router({
           icon: input.icon ?? null,
           order: input.order,
         },
-      }),
-    ),
+      });
+    }),
 
   update: adminProcedure
     .input(
@@ -102,7 +112,7 @@ export const categoryRouter = router({
         id: z.string().min(1),
         name: z.string().trim().min(1).max(60).optional(),
         description: z.string().max(280).nullable().optional(),
-        icon: z.string().max(8).nullable().optional(),
+        icon: z.string().max(40).nullable().optional(),
         order: z.number().int().min(0).max(9999).optional(),
       }),
     )

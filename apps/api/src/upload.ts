@@ -49,6 +49,26 @@ export async function uploadHandler(
   const formatHeader = String(request.headers["x-upload-format"] ?? "").toLowerCase();
   const formatHint: "LONG" | "SHORT" | undefined =
     formatHeader === "short" ? "SHORT" : formatHeader === "long" ? "LONG" : undefined;
+  // Kategorie: Header gesetzt (auch leer = keine) gewinnt, sonst Default aus
+  // den Site-Settings. Unbekannte IDs werden ignoriert.
+  const categoryHeader = request.headers["x-upload-category"];
+  let categoryId: string | null = null;
+  if (typeof categoryHeader === "string") {
+    categoryId = categoryHeader.trim() || null;
+  } else {
+    const settings = await prisma.siteSettings.findUnique({
+      where: { id: "singleton" },
+      select: { defaultCategoryId: true },
+    });
+    categoryId = settings?.defaultCategoryId ?? null;
+  }
+  if (categoryId) {
+    const cat = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { id: true },
+    });
+    if (!cat) categoryId = null;
+  }
   const maxUploadMB = Number(process.env.MAX_UPLOAD_SIZE_MB ?? 8192);
   const contentLength = Number(request.headers["content-length"] ?? 0);
   if (contentLength > maxUploadMB * 1024 * 1024) {
@@ -102,6 +122,7 @@ export async function uploadHandler(
       visibility: "PRIVATE", // Sicherheitsnetz — User promoted manuell.
       status: "PENDING",
       ...(formatHint ? { format: formatHint } : {}),
+      ...(categoryId ? { categoryId } : {}),
     },
     select: { id: true, slug: true, status: true },
   });
