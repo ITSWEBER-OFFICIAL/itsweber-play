@@ -119,6 +119,12 @@ function PlaylistEditor({ playlistId }: { playlistId: string }) {
         </div>
       </header>
 
+      <DetailsForm
+        key={`${playlist.id}-${String(playlist.updatedAt)}`}
+        playlist={playlist}
+        onSaved={() => lists.refetch()}
+      />
+
       <section className="rounded-xl border border-border bg-surface p-5">
         <h2 className="mb-3 text-sm font-bold">Video hinzufügen</h2>
         <div className="flex gap-2">
@@ -220,5 +226,101 @@ function PlaylistEditor({ playlistId }: { playlistId: string }) {
         )}
       </section>
     </div>
+  );
+}
+
+type PlaylistVisibility = "PUBLIC" | "UNLISTED" | "PRIVATE" | "LOGGED_IN";
+
+function DetailsForm({
+  playlist,
+  onSaved,
+}: {
+  playlist: {
+    id: string;
+    title: string;
+    description: string | null;
+    visibility: string;
+  };
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState(playlist.title);
+  const [description, setDescription] = useState(playlist.description ?? "");
+  const [visibility, setVisibility] = useState<PlaylistVisibility>(
+    playlist.visibility as PlaylistVisibility,
+  );
+
+  const update = trpc.playlist.update.useMutation({
+    onSuccess: () => {
+      toast.success("Playlist gespeichert.");
+      onSaved();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const dirty =
+    title.trim() !== playlist.title ||
+    description !== (playlist.description ?? "") ||
+    visibility !== playlist.visibility;
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) {
+      toast.error("Bitte gib einen Titel ein.");
+      return;
+    }
+    update.mutate({
+      id: playlist.id,
+      title: title.trim(),
+      description: description.trim() ? description : null,
+      visibility,
+    });
+  }
+
+  return (
+    <form
+      onSubmit={save}
+      className="space-y-3 rounded-xl border border-border bg-surface p-5"
+    >
+      <h2 className="text-sm font-bold">Details</h2>
+      <label className="block text-xs text-muted">
+        Titel
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={120}
+          className="mt-1 w-full rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none"
+        />
+      </label>
+      <label className="block text-xs text-muted">
+        Beschreibung
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={1000}
+          rows={3}
+          className="mt-1 w-full rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none"
+        />
+      </label>
+      <label className="block text-xs text-muted">
+        Sichtbarkeit
+        <select
+          value={visibility}
+          onChange={(e) => setVisibility(e.target.value as PlaylistVisibility)}
+          className="mt-1 w-full rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none"
+        >
+          <option value="PUBLIC">Öffentlich</option>
+          <option value="UNLISTED">Nicht gelistet</option>
+          <option value="LOGGED_IN">Login-Pflicht</option>
+          <option value="PRIVATE">Privat</option>
+        </select>
+      </label>
+      <button
+        type="submit"
+        disabled={!dirty || update.isPending}
+        className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-neutral-900 transition hover:bg-brand/90 disabled:opacity-50"
+      >
+        {update.isPending ? "Speichert …" : "Speichern"}
+      </button>
+    </form>
   );
 }

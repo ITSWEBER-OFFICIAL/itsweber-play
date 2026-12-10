@@ -33,7 +33,9 @@ export function VideoGridBlock({
           ) : null}
         </h2>
         <Link
-          href="#"
+          href={
+            config.orderBy === "mostViewed" ? "/videos?sort=popular" : "/videos"
+          }
           className="text-sm text-muted transition hover:text-brand"
         >
           Mehr →
