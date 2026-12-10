@@ -21,6 +21,7 @@
     "@trpc/react-query": "^11.36.9",
     "@trpc/server": "^11.36.9",
     "better-auth": "^1.7.30",
+    "geist": "^1.7.0",
     "hls.js": "^1.7.5",
     "next": "^15.5.29",
     "react": "^19.3.1",
