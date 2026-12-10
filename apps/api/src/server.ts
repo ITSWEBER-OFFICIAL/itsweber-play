@@ -281,9 +281,9 @@ type MediaVideo = { visibility: Visibility; ownerId: string; status: string };
 const mediaVisibilityCache = new Map<string, { at: number; video: MediaVideo | null }>();
 const MEDIA_CACHE_MS = 15_000;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const HLS_PATH_RE = new RegExp(`^/s3/play-videos/(${UUID})/[A-Za-z0-9_./-]+$`, "i");
+const HLS_PATH_RE = new RegExp(String.raw`^/s3/play-videos/(${UUID})/[A-Za-z0-9_./-]+$`, "i");
 const THUMB_PATH_RE = new RegExp(
-  `^/s3/play-thumbs/(${UUID})-(?:cand-\d{1,2}\.webp|custom-${UUID}\.(?:png|jpe?g|webp|gif|avif))$`,
+  String.raw`^/s3/play-thumbs/(${UUID})-(?:cand-\d{1,2}\.webp|custom-${UUID}\.(?:png|jpe?g|webp|gif|avif))$`,
   "i",
 );
 // Öffentliche Thumbnails: kurz genug, dass ein auf privat gestelltes Video
