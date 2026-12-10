@@ -6,6 +6,8 @@ import sensible from "@fastify/sensible";
 import IORedis from "ioredis";
 import { fastifyTRPCPlugin } from "@trpc/server/adapters/fastify";
 import { ensureBuckets } from "@play/storage";
+import { prisma } from "@play/db";
+import { canViewVideo, type Role, type Visibility } from "@play/shared";
 import { auth } from "./auth";
 import { appRouter } from "./trpc/routers/index";
 import { createContext } from "./trpc/context";
@@ -259,6 +261,48 @@ await app.register(fastifyTRPCPlugin, {
 // Fastify-nativer Health-Check (unterhalb von tRPC, damit Ping keinen DB-
 // oder Auth-Round-Trip braucht — für Docker/NPM-Healthchecks).
 app.get("/health", async () => ({ ok: true, ts: Date.now() }));
+
+// ─── Media-Auth für HLS ───────────────────────────────────────────────────
+// Nginx fragt per auth_request vor jeder Datei unter /s3/play-videos/<id>/
+// hier nach. Öffentliche und nicht gelistete Videos gehen ohne DB-Session
+// durch, private und „nur angemeldet“ brauchen eine passende Session.
+// Kleiner Cache, weil ein Player pro Minute viele Segmente lädt.
+const mediaVisibilityCache = new Map<
+  string,
+  { at: number; video: { visibility: Visibility; ownerId: string } | null }
+>();
+const MEDIA_CACHE_MS = 15_000;
+
+app.get("/api/media-auth", async (request, reply) => {
+  const original = String(request.headers["x-original-uri"] ?? "");
+  const match = /^\/s3\/play-videos\/([0-9a-f-]{36})\//i.exec(original);
+  if (!match) return reply.status(403).send();
+  const videoId = match[1]!.toLowerCase();
+
+  let cached = mediaVisibilityCache.get(videoId);
+  if (!cached || Date.now() - cached.at > MEDIA_CACHE_MS) {
+    const video = await prisma.video.findUnique({
+      where: { id: videoId },
+      select: { visibility: true, ownerId: true },
+    });
+    cached = { at: Date.now(), video };
+    mediaVisibilityCache.set(videoId, cached);
+    if (mediaVisibilityCache.size > 5000) mediaVisibilityCache.clear();
+  }
+  const video = cached.video;
+  if (!video) return reply.status(404).send();
+  if (video.visibility === "PUBLIC" || video.visibility === "UNLISTED") {
+    return reply.status(204).send();
+  }
+
+  const headers = new Headers();
+  if (request.headers.cookie) headers.set("cookie", request.headers.cookie);
+  const session = await auth.api.getSession({ headers });
+  const user = session?.user as { id: string; role?: string; banned?: boolean } | undefined;
+  const viewer =
+    user && !user.banned ? { id: user.id, role: (user.role ?? "VIEWER") as Role } : null;
+  return reply.status(canViewVideo(video, viewer) ? 204 : 403).send();
+});
 
 // ─── Web-Vitals Sink ──────────────────────────────────────────────────────
 // Leichtgewichtiger Analytics-Endpoint. Body wird via Pino geloggt (keine
