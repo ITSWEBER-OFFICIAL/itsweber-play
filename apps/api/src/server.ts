@@ -31,9 +31,18 @@ const app = Fastify({
   logger: {
     level: process.env.NODE_ENV === "production" ? "info" : "debug",
   },
-  // Hinter NPM: trustProxy lässt Fastify X-Forwarded-For auswerten, sodass
-  // Rate-Limit + Logs die echte Client-IP sehen statt der NPM-Container-IP.
-  trustProxy: true,
+  // Hinter NPM: Fastify wertet X-Forwarded-For nur für vertraute Proxys aus
+  // (Loopback-Nginx im Container + private Netze des Reverse-Proxys). Mit
+  // `true` würde der linke, vom Client frei setzbare Eintrag gewinnen und
+  // jedes IP-Rate-Limit ließe sich per gefälschtem Header umgehen.
+  trustProxy: (process.env.TRUSTED_PROXIES ??
+    "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  // tRPC-Batches stehen komplett im Pfad-Parameter (`/api/trpc/a,b,c`). Der
+  // Fastify-Default von 100 Zeichen lässt längere Batches mit 404 scheitern.
+  routerOptions: { maxParamLength: 2000 },
 });
 
 // Standardisierte HTTP-Error-Helper (app.httpErrors.badRequest(...) etc.).
@@ -187,12 +196,18 @@ async function betterAuthHandler(
 
   const headers = new Headers();
   for (const [key, value] of Object.entries(request.headers)) {
+    // Better Auth nimmt den ersten X-Forwarded-For-Eintrag als Client-IP.
+    // Wir reichen stattdessen die von Fastify über trustProxy geprüfte IP
+    // durch, damit die Auth-Limits nicht per Header umgangen werden.
+    if (key === "x-forwarded-for" || key === "x-real-ip") continue;
     if (Array.isArray(value)) {
       for (const v of value) headers.append(key, v);
     } else if (value !== undefined) {
       headers.append(key, String(value));
     }
   }
+
+  headers.set("x-forwarded-for", request.ip);
 
   const init: RequestInit = {
     method: request.method,
