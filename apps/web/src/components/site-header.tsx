@@ -192,6 +192,9 @@ export function SiteHeader({
             </>
           ) : (
             <>
+              <div className="hidden md:block">
+                <CreateButton />
+              </div>
               <Link
                 href="/login"
                 className="hidden rounded-md border border-border-strong px-4 py-2 text-sm font-medium transition hover:bg-surface md:inline-flex"

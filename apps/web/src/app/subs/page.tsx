@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { thumbnailUrl } from "@/lib/storage-urls";
 import { useSession } from "@/lib/auth-client";
 import { trpc } from "@/lib/trpc";
 import { VideoCard } from "@/components/video-card";
@@ -126,7 +127,7 @@ function SubsFeed() {
                     {v.thumbnailKey && (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
-                        src={`${process.env.NEXT_PUBLIC_S3_PUBLIC_URL ?? ""}/play-thumbs/${v.thumbnailKey}`}
+                        src={thumbnailUrl(v.thumbnailKey)}
                         alt=""
                         className="h-full w-full object-cover"
                       />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { thumbnailUrl } from "@/lib/storage-urls";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { trpc } from "@/lib/trpc";
@@ -163,7 +164,7 @@ function SearchContent() {
                               {v.thumbnailKey && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
-                                  src={`${process.env.NEXT_PUBLIC_S3_PUBLIC_URL ?? ""}/play-thumbs/${v.thumbnailKey}`}
+                                  src={thumbnailUrl(v.thumbnailKey)}
                                   alt=""
                                   className="h-full w-full object-cover"
                                 />

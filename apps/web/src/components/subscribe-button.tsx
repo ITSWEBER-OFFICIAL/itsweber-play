@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { useSession } from "@/lib/auth-client";
+import { requireAccount } from "@/lib/auth-prompt";
 import { trpc } from "@/lib/trpc";
 import { toast } from "@/lib/toast";
 
@@ -49,15 +50,17 @@ export function SubscribeButton({
 
   if (!user) {
     return (
-      <Link
-        href="/login"
+      <button
+        type="button"
+        onClick={() => requireAccount("Kanäle zu abonnieren")}
         className={
-          "inline-flex items-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-muted transition hover:bg-surface-raised " +
-          (size === "sm" ? "py-1.5 text-xs" : "py-2")
+          "inline-flex items-center gap-2 rounded-md bg-brand px-3.5 font-medium text-neutral-900 transition hover:bg-brand-hover " +
+          (size === "sm" ? "py-1.5 text-xs" : "py-2 text-sm")
         }
       >
-        Anmelden zum Abonnieren
-      </Link>
+        <Icon name="bell" size={size === "sm" ? 13 : 15} />
+        Abonnieren
+      </button>
     );
   }
 

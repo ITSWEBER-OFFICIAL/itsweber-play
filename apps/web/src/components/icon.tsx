@@ -67,6 +67,8 @@ export type IconName =
   | "image"
   | "list"
   | "user"
+  | "user-plus"
+  | "log-in"
   // Brand icons (Simple Icons, MIT)
   | "brand-x"
   | "brand-facebook"
@@ -385,6 +387,19 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
       <circle cx="12" cy="7" r="4" />
+    </>
+  ),
+  "user-plus": (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="8.5" cy="7" r="4" />
+      <path d="M20 8v6M23 11h-6" />
+    </>
+  ),
+  "log-in": (
+    <>
+      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+      <path d="M10 17l5-5-5-5M15 12H3" />
     </>
   ),
   "volume-x": (

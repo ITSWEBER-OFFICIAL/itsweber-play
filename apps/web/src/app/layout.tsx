@@ -9,6 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ThemeSync } from "@/components/theme-sync";
 import { Toaster } from "@/components/toaster";
+import { AuthPrompt } from "@/components/auth-prompt";
 import { fetchTheme, buildThemeVarsCss } from "@/lib/theme-ssr";
 import { CookieBanner } from "@/components/cookie-banner";
 import { OnboardingTour } from "@/components/onboarding-tour";
@@ -125,6 +126,7 @@ export default async function RootLayout({
           {!isWizardRoute && <CookieBanner />}
           {!isWizardRoute && <OnboardingTour />}
           <WebVitalsReporter />
+          <AuthPrompt />
           <Toaster />
         </Providers>
       </body>
