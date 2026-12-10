@@ -4,12 +4,30 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { signUp } from "@/lib/auth-client";
+import { authErrorText } from "@/lib/auth-errors";
+
+// Aus dem Anzeigenamen einen gültigen Handle ableiten (Umlaute ersetzen,
+// alles außer a-z, 0-9, - und _ entfernen).
+function suggestHandle(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 30);
+}
+
+function cleanHandle(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30);
+}
 
 export default function RegisterPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [handle, setHandle] = useState("");
+  const [handleTouched, setHandleTouched] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
@@ -17,6 +35,14 @@ export default function RegisterPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!/^[a-z0-9_-]{3,30}$/.test(handle)) {
+      setError("Der Handle braucht 3 bis 30 Zeichen: Kleinbuchstaben, Ziffern, - oder _.");
+      return;
+    }
+    if (password.length < 10) {
+      setError("Das Passwort braucht mindestens 10 Zeichen.");
+      return;
+    }
     setSubmitting(true);
     const { error: err } = await signUp.email({
       email,
@@ -26,7 +52,7 @@ export default function RegisterPage() {
     });
     setSubmitting(false);
     if (err) {
-      setError(err.message ?? "Registrierung fehlgeschlagen.");
+      setError(authErrorText(err, "Registrierung fehlgeschlagen. Bitte erneut versuchen."));
       return;
     }
     router.push("/");
@@ -54,25 +80,39 @@ export default function RegisterPage() {
             type="text"
             required
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="name"
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              if (!handleTouched) setHandle(suggestHandle(e.target.value));
+            }}
             className="w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-brand"
           />
         </label>
 
         <label className="block space-y-1">
           <span className="text-xs uppercase tracking-wider text-muted">
-            Handle (@URL-safe, einmalig)
+            Handle (Adresse deines Kanals)
           </span>
           <input
             type="text"
             required
-            pattern="[a-z0-9_-]{3,30}"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-describedby="handle-hint"
             value={handle}
-            onChange={(e) => setHandle(e.target.value.toLowerCase())}
+            onChange={(e) => {
+              setHandleTouched(true);
+              setHandle(cleanHandle(e.target.value));
+            }}
             placeholder="z.B. mein-kanal"
             className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-foreground outline-none focus:border-brand"
           />
         </label>
+
+        <p id="handle-hint" className="-mt-3 text-xs text-muted">
+          3 bis 30 Zeichen, nur Kleinbuchstaben, Ziffern, - und _. Wird aus dem Namen vorgeschlagen.
+        </p>
 
         <label className="block space-y-1">
           <span className="text-xs uppercase tracking-wider text-muted">E-Mail</span>
@@ -101,7 +141,11 @@ export default function RegisterPage() {
           />
         </label>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"

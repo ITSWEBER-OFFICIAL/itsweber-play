@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "@/lib/auth-client";
+import { authErrorText } from "@/lib/auth-errors";
 
 export default function LoginPage() {
   return (
@@ -28,7 +29,7 @@ function LoginForm() {
     const { error: err } = await signIn.email({ email, password });
     setSubmitting(false);
     if (err) {
-      setError(err.message ?? "Anmeldung fehlgeschlagen.");
+      setError(authErrorText(err, "Anmeldung fehlgeschlagen. Bitte erneut versuchen."));
       return;
     }
     const next = searchParams.get("next") ?? "/";
@@ -73,7 +74,6 @@ function LoginForm() {
           <input
             type="password"
             required
-            minLength={10}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -81,7 +81,11 @@ function LoginForm() {
           />
         </label>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
