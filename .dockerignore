@@ -19,3 +19,12 @@ coverage
 *.log
 logs
 packages/theme/dist
+
+# Lokale Arbeitsdateien gehoeren nicht ins Image
+*.code-workspace
+CLAUDE.md
+.claude
+.agents
+docs/internal
+docs/Routine Komplettcheck.md
+previews

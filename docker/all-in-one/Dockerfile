@@ -164,8 +164,8 @@ ENV NODE_ENV=production \
     WHISPER_PATH=/usr/local/bin/whisper-cli
 
 # Healthcheck gegen Nginx (antwortet /health mit 200 OK, siehe play.conf).
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
-    CMD curl -fsS http://127.0.0.1:3000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:3000/health && curl -fsS http://127.0.0.1:3000/health/api || exit 1
 
 EXPOSE 3000
 VOLUME ["/data"]
