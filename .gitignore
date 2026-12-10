@@ -64,3 +64,4 @@ config/
 # Lokale Vorschauen und Prüfprotokolle
 previews/
 docs/Routine Komplettcheck.md
+docs/wiki/*.zip
