@@ -126,6 +126,23 @@ export const auth = betterAuth({
       },
     },
     user: {
+      // Handle (= Kanal-Slug) ist nach der Registrierung fest. update-user
+      // würde ihn sonst ungeprüft überschreiben (Sonderzeichen, Dubletten).
+      // role/banned zusätzlich hier sperren, falls input:false umgangen wird.
+      update: {
+        // Better Auth mischt die Rückgabe mit den Originaldaten, Entfernen
+        // reicht daher nicht: solche Änderungen werden abgelehnt.
+        before: async (data) => {
+          const d = data as Record<string, unknown>;
+          if ("handle" in d || "role" in d || "banned" in d) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Dieses Feld lässt sich hier nicht ändern.",
+              code: "FIELD_NOT_EDITABLE",
+            });
+          }
+          return { data };
+        },
+      },
       create: {
         before: async (user) => {
           const typed = user as unknown as { email: string; handle?: string };
