@@ -178,6 +178,8 @@ export const userSettingsRouter = router({
           data: { visibility: "PRIVATE" },
         }),
         ctx.prisma.session.deleteMany({ where: { userId } }),
+        // Zugangsdaten entfernen, damit kein Login mit altem Passwort bleibt.
+        ctx.prisma.account.deleteMany({ where: { userId } }),
       ]);
       return { ok: true };
     }),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../init";
+import { assertCanViewVideo } from "../visibility";
 
 const VIDEO_SELECT = {
   id: true,
@@ -17,6 +18,7 @@ export const historyRouter = router({
   add: protectedProcedure
     .input(z.object({ videoId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
+      await assertCanViewVideo(ctx, input.videoId);
       const userId = (ctx.session.user as { id: string }).id;
       await ctx.prisma.watchHistory.upsert({
         where: { userId_videoId: { userId, videoId: input.videoId } },

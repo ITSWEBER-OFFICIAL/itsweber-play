@@ -9,13 +9,15 @@ import {
   type Visibility,
 } from "@play/shared";
 import { importQueue, trimQueue } from "@play/worker/queue";
-import { config, removeObject } from "@play/storage";
+import { config, listKeys, removeObject, removeVideoObjects } from "@play/storage";
 import { router, publicProcedure, protectedProcedure } from "../init";
+import { assertCanViewVideo } from "../visibility";
 
 const captionsRouter = router({
   list: publicProcedure
     .input(z.object({ videoId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
+      await assertCanViewVideo(ctx, input.videoId);
       return ctx.prisma.videoCaption.findMany({
         where: { videoId: input.videoId },
         orderBy: [{ isDefault: "desc" }, { language: "asc" }],
@@ -222,6 +224,16 @@ export const videoRouter = router({
   recordView: publicProcedure
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
+      // Nur sichtbare, fertige Videos zählen (keine Zählung privater IDs).
+      const video = await ctx.prisma.video.findUnique({
+        where: { id: input.id },
+        select: { visibility: true, ownerId: true, status: true },
+      });
+      const user = ctx.session?.user as { id: string; role?: string } | undefined;
+      const viewer = user ? { id: user.id, role: (user.role ?? "VIEWER") as Role } : null;
+      if (!video || video.status !== "LIVE" || !canViewVideo(video, viewer)) {
+        return { ok: true as const };
+      }
       await ctx.prisma.video
         .update({
           where: { id: input.id },
@@ -465,7 +477,11 @@ export const videoRouter = router({
         throw new TRPCError({ code: "FORBIDDEN" });
       }
       await ctx.prisma.video.delete({ where: { id: input.id } });
-      // MinIO-Cleanup bleibt best-effort. Orphan-Sweep-Job kommt in v0.2.
+      // Speicher best-effort mit aufräumen, sonst bleiben HLS und Original
+      // über /s3/ abrufbar (Takedown wäre wirkungslos).
+      removeVideoObjects(input.id).catch((err) =>
+        console.warn("[video.delete] Storage-Cleanup fehlgeschlagen:", err),
+      );
       return { ok: true };
     }),
 
@@ -516,6 +532,16 @@ export const videoRouter = router({
         });
       }
 
+      // Das Original liegt als <id>.<ext> (mp4, webm, quicktime …) im
+      // Raw-Bucket — Endung nicht raten, sondern nachsehen.
+      const rawKey = (await listKeys(config.buckets.raw, `${video.id}.`))[0];
+      if (!rawKey) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Das Original dieses Videos ist nicht mehr vorhanden.",
+        });
+      }
+
       await ctx.prisma.video.update({
         where: { id: video.id },
         data: { status: "PROCESSING" },
@@ -525,7 +551,7 @@ export const videoRouter = router({
         "trim",
         {
           videoId: video.id,
-          rawKey: `${video.id}.mp4`,
+          rawKey,
           startSec: input.startSec,
           endSec: input.endSec,
         },

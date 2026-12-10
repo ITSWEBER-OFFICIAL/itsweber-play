@@ -156,8 +156,16 @@ export async function videoCaptionUploadHandler(
   }
 
   // Body als UTF-8-String einsammeln.
+  // Content-Length ist bei chunked Uploads leer — daher beim Einlesen mitzählen
+  // und abbrechen, statt beliebig viel in den Speicher zu puffern.
   const chunks: Buffer[] = [];
+  let received = 0;
   for await (const chunk of request.raw) {
+    received += (chunk as Buffer).length;
+    if (received > MAX_CAPTION_BYTES) {
+      request.raw.destroy();
+      return reply.status(413).send({ error: "PAYLOAD_TOO_LARGE" });
+    }
     chunks.push(chunk as Buffer);
   }
   const raw = Buffer.concat(chunks).toString("utf8");

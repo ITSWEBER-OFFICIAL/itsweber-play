@@ -314,7 +314,9 @@ app.get("/api/theme/events", async (request, reply) => {
 });
 
 try {
-  await app.listen({ port: PORT, host: "0.0.0.0" });
+  // All-in-One setzt HOST=127.0.0.1 (nur Nginx davor). Ohne HOST bleibt der
+  // Default 0.0.0.0 für die Multi-Container-Variante.
+  await app.listen({ port: PORT, host: process.env.HOST ?? "0.0.0.0" });
   app.log.info(`API listening on :${PORT}`);
 } catch (err) {
   app.log.error(err);

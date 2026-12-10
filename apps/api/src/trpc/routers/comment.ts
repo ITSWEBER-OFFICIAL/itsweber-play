@@ -5,6 +5,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { moderateCommentQueue } from "@play/worker/queue";
 import { router, publicProcedure, protectedProcedure } from "../init";
+import { assertCanViewVideo } from "../visibility";
 
 export const commentRouter = router({
   // Flat list + Replies. Vereinfacht gegen 2-level-Nesting: Top-Level + direkte
@@ -18,6 +19,7 @@ export const commentRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
+      await assertCanViewVideo(ctx, input.videoId);
       const rows = await ctx.prisma.comment.findMany({
         where: {
           videoId: input.videoId,
@@ -58,6 +60,7 @@ export const commentRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertCanViewVideo(ctx, input.videoId);
       const video = await ctx.prisma.video.findUnique({
         where: { id: input.videoId },
         select: {

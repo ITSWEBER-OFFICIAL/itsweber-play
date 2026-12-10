@@ -25,6 +25,7 @@ const BY_CODE: Record<string, string> = {
   INVALID_TOKEN: "Der Link ist ungültig oder abgelaufen. Bitte einen neuen anfordern.",
   TOKEN_EXPIRED: "Der Link ist abgelaufen. Bitte einen neuen anfordern.",
   USER_NOT_FOUND: "Zu dieser E-Mail gibt es kein Konto.",
+  ACCOUNT_BANNED: "Dieses Konto ist gesperrt.",
 };
 
 export function authErrorText(err: AuthError, fallback: string): string {

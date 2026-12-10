@@ -86,13 +86,19 @@ export const auth = betterAuth({
     },
     additionalFields: {
       handle: { type: "string", required: true },
-      role: { type: "string", defaultValue: "CREATOR" },
-      banned: { type: "boolean", defaultValue: false },
+      // input: false — sonst nimmt Better Auth die Felder aus dem Request-Body
+      // von sign-up und update-user an, und jeder könnte sich selbst zum
+      // ADMIN machen oder die eigene Sperre aufheben.
+      role: { type: "string", defaultValue: "CREATOR", input: false },
+      banned: { type: "boolean", defaultValue: false, input: false },
     },
   },
 
   advanced: {
     cookiePrefix: "play",
+    // baseURL ist die interne HTTP-Adresse der API. Better Auth würde daraus
+    // Cookies ohne Secure-Flag ableiten — maßgeblich ist aber die öffentliche URL.
+    useSecureCookies: PUBLIC_URL.startsWith("https://"),
   },
 
   // Post-Registration-Hook:
@@ -100,6 +106,25 @@ export const auth = betterAuth({
   //  1) wenn die erste registrierte E-Mail == INITIAL_ADMIN_EMAIL → role=ADMIN
   //  2) jedem User wird ein Default-Channel (slug = handle) angelegt
   databaseHooks: {
+    // Gesperrte (und gelöschte, die intern ebenfalls banned=true tragen)
+    // bekommen keine neue Session. setBan löscht bestehende Sessions.
+    session: {
+      create: {
+        before: async (session) => {
+          const typed = session as unknown as { userId: string };
+          const owner = await prisma.user.findUnique({
+            where: { id: typed.userId },
+            select: { banned: true },
+          });
+          if (owner?.banned) {
+            throw new APIError("FORBIDDEN", {
+              message: "Dieses Konto ist gesperrt.",
+              code: "ACCOUNT_BANNED",
+            });
+          }
+        },
+      },
+    },
     user: {
       create: {
         before: async (user) => {

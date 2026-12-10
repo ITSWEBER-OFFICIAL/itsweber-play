@@ -80,3 +80,29 @@ export async function statObject(bucket: string, key: string) {
 export async function removeObject(bucket: string, key: string): Promise<void> {
   await s3.removeObject(bucket, key);
 }
+
+export async function listKeys(bucket: string, prefix: string): Promise<string[]> {
+  const keys: string[] = [];
+  const stream = s3.listObjectsV2(bucket, prefix, true);
+  for await (const item of stream as AsyncIterable<{ name?: string }>) {
+    if (item.name) keys.push(item.name);
+  }
+  return keys;
+}
+
+export async function removePrefix(bucket: string, prefix: string): Promise<number> {
+  const keys = await listKeys(bucket, prefix);
+  if (keys.length > 0) await s3.removeObjects(bucket, keys);
+  return keys.length;
+}
+
+// Alle Objekte eines Videos: Original (raw/<id>.<ext>), HLS (videos/<id>/),
+// Thumbnails (thumbs/<id>-…) und Untertitel (assets/captions/<id>/).
+export async function removeVideoObjects(videoId: string): Promise<void> {
+  await Promise.all([
+    removePrefix(config.buckets.raw, `${videoId}.`),
+    removePrefix(config.buckets.videos, `${videoId}/`),
+    removePrefix(config.buckets.thumbs, `${videoId}-`),
+    removePrefix(config.buckets.assets, `captions/${videoId}/`),
+  ]);
+}
