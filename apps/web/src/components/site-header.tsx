@@ -101,7 +101,7 @@ export function SiteHeader({
         <form
           role="search"
           onSubmit={submitSearch}
-          className="absolute inset-0 z-10 flex h-[68px] items-center gap-2 bg-background px-2 md:hidden"
+          className="absolute inset-0 z-10 flex h-[68px] items-center gap-2 bg-background px-2 lg:hidden"
         >
           <button
             type="button"
@@ -153,18 +153,18 @@ export function SiteHeader({
         <form
           role="search"
           onSubmit={submitSearch}
-          className="mx-auto hidden min-w-0 max-w-[680px] flex-1 px-2 md:flex lg:px-6"
+          className="mx-auto hidden min-w-0 max-w-[680px] flex-1 px-6 lg:flex"
         >
           <SearchField inputRef={searchRef} />
         </form>
 
         {/* Actions — Mobile zeigt nur Bells + Avatar, Rest im Drawer */}
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">
           <button
             type="button"
             onClick={() => setMobileSearch(true)}
             aria-label="Suche öffnen"
-            className="grid h-10 w-10 place-items-center rounded-full text-foreground transition hover:bg-surface md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-full text-foreground transition hover:bg-surface lg:hidden"
           >
             <Icon name="search" size={20} />
           </button>
