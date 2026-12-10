@@ -12,6 +12,7 @@ import { importQueue, trimQueue } from "@play/worker/queue";
 import { config, listKeys, removeObject, removeVideoObjects } from "@play/storage";
 import { router, publicProcedure, protectedProcedure } from "../init";
 import { assertCanViewVideo } from "../visibility";
+import { assertPublicImportUrl } from "../import-url";
 
 const captionsRouter = router({
   list: publicProcedure
@@ -412,6 +413,7 @@ export const videoRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertPublicImportUrl(input.url);
       const channel = await ctx.prisma.channel.findFirst({
         where: { ownerId: ctx.session.user.id },
         orderBy: { createdAt: "asc" },
