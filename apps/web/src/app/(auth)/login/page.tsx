@@ -3,6 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { authHref, safeNext } from "@/lib/auth-prompt";
 import { signIn } from "@/lib/auth-client";
 import { authErrorText } from "@/lib/auth-errors";
 
@@ -32,8 +33,7 @@ function LoginForm() {
       setError(authErrorText(err, "Anmeldung fehlgeschlagen. Bitte erneut versuchen."));
       return;
     }
-    const next = searchParams.get("next") ?? "/";
-    router.push(next);
+    router.push(safeNext(searchParams.get("next")));
     router.refresh();
   }
 
@@ -43,7 +43,10 @@ function LoginForm() {
         <h1 className="text-2xl font-semibold">Anmelden</h1>
         <p className="text-sm text-muted">
           Noch keinen Account?{" "}
-          <Link href="/register" className="text-brand hover:underline">
+          <Link
+            href={authHref("/register", searchParams.get("next") ?? "/")}
+            className="text-brand hover:underline"
+          >
             Registrieren
           </Link>
         </p>

@@ -262,45 +262,97 @@ await app.register(fastifyTRPCPlugin, {
 // oder Auth-Round-Trip braucht — für Docker/NPM-Healthchecks).
 app.get("/health", async () => ({ ok: true, ts: Date.now() }));
 
-// ─── Media-Auth für HLS ───────────────────────────────────────────────────
+// ─── Media-Auth für HLS und Thumbnails ────────────────────────────────────
 // Nginx fragt per auth_request vor jeder Datei unter /s3/play-videos/<id>/
-// hier nach. Öffentliche und nicht gelistete Videos gehen ohne DB-Session
-// durch, private und „nur angemeldet“ brauchen eine passende Session.
-// Kleiner Cache, weil ein Player pro Minute viele Segmente lädt.
-const mediaVisibilityCache = new Map<
-  string,
-  { at: number; video: { visibility: Visibility; ownerId: string } | null }
->();
+// und /s3/play-thumbs/<id>-… hier nach. Öffentliche und nicht gelistete
+// Videos gehen ohne DB-Session durch, private und „nur angemeldet“ brauchen
+// eine passende Session. Thumbnails von Videos, die noch nicht LIVE sind,
+// sehen nur Owner und Admins. Kleiner Cache, weil ein Player pro Minute
+// viele Segmente lädt.
+//
+// nginx akzeptiert vom Subrequest nur 2xx, 401 und 403, alles andere wird
+// zu 500. Deshalb gibt es hier nur 204 oder 403.
+//
+// X-Original-URI ist die rohe Anfrage, nginx liefert aber die normalisierte
+// Datei aus. Punkt-Segmente, Prozent-Kodierung und Backslashes werden darum
+// abgelehnt, sonst ließe sich über eine öffentliche ID eine private Datei
+// erreichen (…/<public-id>/../<private-id>/…).
+type MediaVideo = { visibility: Visibility; ownerId: string; status: string };
+const mediaVisibilityCache = new Map<string, { at: number; video: MediaVideo | null }>();
 const MEDIA_CACHE_MS = 15_000;
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const HLS_PATH_RE = new RegExp(String.raw`^/s3/play-videos/(${UUID})/[A-Za-z0-9_./-]+$`, "i");
+const THUMB_PATH_RE = new RegExp(
+  String.raw`^/s3/play-thumbs/(${UUID})-(?:cand-\d{1,2}\.webp|custom-${UUID}\.(?:png|jpe?g|webp|gif|avif))$`,
+  "i",
+);
+// Öffentliche Thumbnails: kurz genug, dass ein auf privat gestelltes Video
+// nicht lange in fremden Caches hängt.
+const THUMB_CACHE_PUBLIC = "public, max-age=600";
+const THUMB_CACHE_PRIVATE = "private, no-store";
 
-app.get("/api/media-auth", async (request, reply) => {
-  const original = String(request.headers["x-original-uri"] ?? "");
-  const match = /^\/s3\/play-videos\/([0-9a-f-]{36})\//i.exec(original);
-  if (!match) return reply.status(403).send();
-  const videoId = match[1]!.toLowerCase();
-
+async function loadMediaVideo(videoId: string): Promise<MediaVideo | null> {
   let cached = mediaVisibilityCache.get(videoId);
   if (!cached || Date.now() - cached.at > MEDIA_CACHE_MS) {
     const video = await prisma.video.findUnique({
       where: { id: videoId },
-      select: { visibility: true, ownerId: true },
+      select: { visibility: true, ownerId: true, status: true },
     });
     cached = { at: Date.now(), video };
     mediaVisibilityCache.set(videoId, cached);
     if (mediaVisibilityCache.size > 5000) mediaVisibilityCache.clear();
   }
-  const video = cached.video;
-  if (!video) return reply.status(404).send();
+  return cached.video;
+}
+
+async function mediaViewer(
+  cookie: string | undefined,
+): Promise<{ id: string; role: Role } | null> {
+  const headers = new Headers();
+  if (cookie) headers.set("cookie", cookie);
+  const session = await auth.api.getSession({ headers });
+  const user = session?.user as { id: string; role?: string; banned?: boolean } | undefined;
+  return user && !user.banned ? { id: user.id, role: (user.role ?? "VIEWER") as Role } : null;
+}
+
+app.get("/api/media-auth", async (request, reply) => {
+  const original = String(request.headers["x-original-uri"] ?? "");
+  const path = original.split("?")[0] ?? "";
+  if (path.includes("..") || path.includes("%") || path.includes("\\") || path.includes("//")) {
+    return reply.status(403).send();
+  }
+
+  const thumb = THUMB_PATH_RE.exec(path);
+  const hls = thumb ? null : HLS_PATH_RE.exec(path);
+  const match = thumb ?? hls;
+  if (!match) return reply.status(403).send();
+  const videoId = match[1]!.toLowerCase();
+
+  const video = await loadMediaVideo(videoId);
+  if (!video) return reply.status(403).send();
+
+  if (thumb) {
+    const open =
+      video.status === "LIVE" &&
+      (video.visibility === "PUBLIC" || video.visibility === "UNLISTED");
+    if (open) {
+      return reply.header("X-Media-Cache", THUMB_CACHE_PUBLIC).status(204).send();
+    }
+    const viewer = await mediaViewer(request.headers.cookie);
+    const allowed =
+      video.status === "LIVE"
+        ? canViewVideo(video, viewer)
+        : viewer !== null && (viewer.id === video.ownerId || viewer.role === "ADMIN");
+    return reply
+      .header("X-Media-Cache", THUMB_CACHE_PRIVATE)
+      .status(allowed ? 204 : 403)
+      .send();
+  }
+
   if (video.visibility === "PUBLIC" || video.visibility === "UNLISTED") {
     return reply.status(204).send();
   }
-
-  const headers = new Headers();
-  if (request.headers.cookie) headers.set("cookie", request.headers.cookie);
-  const session = await auth.api.getSession({ headers });
-  const user = session?.user as { id: string; role?: string; banned?: boolean } | undefined;
-  const viewer =
-    user && !user.banned ? { id: user.id, role: (user.role ?? "VIEWER") as Role } : null;
+  const viewer = await mediaViewer(request.headers.cookie);
   return reply.status(canViewVideo(video, viewer) ? 204 : 403).send();
 });
 

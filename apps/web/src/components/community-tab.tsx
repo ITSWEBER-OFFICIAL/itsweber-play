@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useSession } from "@/lib/auth-client";
+import { requireAccount } from "@/lib/auth-prompt";
 import { toast } from "@/lib/toast";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { RichText } from "@/components/rich-text";
@@ -178,8 +179,12 @@ export function CommunityTab({ slug }: Props) {
                         <button
                           key={idx}
                           type="button"
-                          disabled={!sessionUser || vote.isPending}
-                          onClick={() => vote.mutate({ postId: p.id, optionIdx: idx })}
+                          disabled={vote.isPending}
+                          onClick={() =>
+                            sessionUser
+                              ? vote.mutate({ postId: p.id, optionIdx: idx })
+                              : requireAccount("an Umfragen teilzunehmen")
+                          }
                           className={`relative w-full overflow-hidden rounded-md border px-3 py-1.5 text-left text-xs transition ${
                             mine
                               ? "border-brand bg-brand/15 text-foreground"

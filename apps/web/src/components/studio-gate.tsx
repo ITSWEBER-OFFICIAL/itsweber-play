@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AuthNotice } from "@/components/auth-prompt";
 import { useSession } from "@/lib/auth-client";
 
 // Wraps every /studio/* page with a common auth check and a friendly
@@ -14,15 +14,9 @@ export function StudioGate({ children }: { children: React.ReactNode }) {
   }
   if (!session) {
     return (
-      <div className="mx-auto max-w-md space-y-4 py-16 text-center">
+      <div className="mx-auto max-w-md space-y-4 px-4 py-16 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Studio</h1>
-        <p className="text-muted">
-          Bitte{" "}
-          <Link href="/login" className="text-brand hover:underline">
-            anmelden
-          </Link>
-          , um dein Creator-Studio zu öffnen.
-        </p>
+        <AuthNotice reason="Videos hochladen und deinen eigenen Kanal im Studio verwalten" />
       </div>
     );
   }

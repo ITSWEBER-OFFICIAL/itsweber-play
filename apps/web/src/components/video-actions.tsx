@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
+import { requireAccount } from "@/lib/auth-prompt";
+import { thumbnailUrl } from "@/lib/storage-urls";
 import { trpc } from "@/lib/trpc";
 import { toast } from "@/lib/toast";
 import { Icon, type IconName } from "@/components/icon";
@@ -63,13 +64,15 @@ export function VideoActions({
           onToggle={(kind) => toggle.mutate({ videoId, kind })}
         />
       ) : (
-        <Link
-          href="/login"
+        <button
+          type="button"
+          onClick={() => requireAccount("Videos zu liken")}
+          aria-label="Gefällt mir"
           className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2 text-sm font-medium text-muted transition hover:border-border-strong hover:text-foreground"
         >
           <Icon name="heart" size={16} />
           <span className="mono">{likeCount.data ?? 0}</span>
-        </Link>
+        </button>
       )}
 
       <ShareButton
@@ -80,7 +83,19 @@ export function VideoActions({
         channelSlug={channelSlug}
       />
 
-      {user && <WatchLaterButton videoId={videoId} />}
+      {user ? (
+        <WatchLaterButton videoId={videoId} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => requireAccount("Videos für später zu speichern")}
+          aria-label="Später ansehen"
+          className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-2 text-sm font-medium text-muted transition hover:border-border-strong hover:text-foreground"
+        >
+          <Icon name="bookmark" size={16} />
+          Später
+        </button>
+      )}
       {user && <ReportButton videoId={videoId} />}
     </div>
   );
@@ -357,8 +372,7 @@ export function ShareButton({ slug, title, thumbnailKey, channelName: _channelNa
     const video = document.querySelector("video");
     if (video) setStartAtSecs(Math.floor(video.currentTime));
     if (thumbnailKey) {
-      const s3 = process.env.NEXT_PUBLIC_S3_PUBLIC_URL ?? "http://localhost:9000";
-      setThumbUrl(`${s3}/play-thumbs/${thumbnailKey}`);
+      setThumbUrl(thumbnailUrl(thumbnailKey));
     }
   }, [slug, thumbnailKey, open]);
 

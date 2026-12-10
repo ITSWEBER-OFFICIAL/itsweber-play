@@ -22,6 +22,9 @@ function emit(
   ttlMs: number | null = 4000,
 ): void {
   if (typeof window === "undefined") return;
+  // tRPC-Fehler ohne Session meldet der Konto-Dialog (siehe providers.tsx),
+  // der rohe Code „UNAUTHORIZED“ soll nicht zusätzlich als Toast erscheinen.
+  if (kind === "error" && message === "UNAUTHORIZED") return;
   const detail: ToastPayload = {
     id: ++counter,
     kind,

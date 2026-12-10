@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
+import { AuthNotice } from "@/components/auth-prompt";
 import { trpc } from "@/lib/trpc";
 import { toast } from "@/lib/toast";
 import { Icon } from "@/components/icon";
@@ -145,11 +145,8 @@ export function CommentsSection({
           </div>
         </form>
       ) : (
-        <div className="mb-6 rounded-lg border border-border bg-surface-raised p-3 text-sm text-muted">
-          <Link href="/login" className="text-brand hover:underline">
-            Anmelden
-          </Link>
-          , um zu kommentieren.
+        <div className="mb-6">
+          <AuthNotice reason="mitdiskutieren und Kommentare schreiben" />
         </div>
       )}
 

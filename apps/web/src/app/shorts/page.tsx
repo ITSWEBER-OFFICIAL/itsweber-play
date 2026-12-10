@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { useSession } from "@/lib/auth-client";
+import { requireAccount } from "@/lib/auth-prompt";
+import { AuthNotice } from "@/components/auth-prompt";
 import { videoHlsUrl, thumbnailUrl, captionUrl } from "@/lib/storage-urls";
 import { Icon } from "@/components/icon";
 import { SubscribeButton } from "@/components/subscribe-button";
@@ -493,7 +495,11 @@ function ShortSlide({
             session={session}
             likeCount={likeCount.data ?? 0}
             liked={!!myReaction.data?.liked}
-            onLike={() => session && toggleLike.mutate({ videoId: video.id })}
+            onLike={() =>
+            session
+              ? toggleLike.mutate({ videoId: video.id })
+              : requireAccount("Shorts zu liken")
+          }
             onCommentsClick={() => setCommentsOpen(true)}
             onClickStop={(e) => e.stopPropagation()}
           />
@@ -569,7 +575,11 @@ function ShortSlide({
           session={session}
           likeCount={likeCount.data ?? 0}
           liked={!!myReaction.data?.liked}
-          onLike={() => session && toggleLike.mutate({ videoId: video.id })}
+          onLike={() =>
+            session
+              ? toggleLike.mutate({ videoId: video.id })
+              : requireAccount("Shorts zu liken")
+          }
           onCommentsClick={() => setCommentsOpen(true)}
         />
       </div>
@@ -749,19 +759,22 @@ function ActionBar({
 
       {/* Mute-Hint nur wenn keine Session aktiv (sonst Pflicht aus YT-Sicht: nichts) */}
       {!session && (
-        <Link
-          href="/login"
+        <button
+          type="button"
           className="flex flex-col items-center gap-1"
-          aria-label="Anmelden"
-          onClick={onClickStop}
+          aria-label="Anmelden oder Konto anlegen"
+          onClick={(e) => {
+            onClickStop?.(e);
+            requireAccount();
+          }}
         >
           <div className="grid h-12 w-12 place-items-center rounded-full bg-black/50 backdrop-blur-sm">
             <Icon name="user" size={22} className="text-white" />
           </div>
           <span className="text-[10px] font-semibold text-white drop-shadow">
-            Login
+            Konto
           </span>
-        </Link>
+        </button>
       )}
     </div>
   );
@@ -812,18 +825,7 @@ function PlaylistPicker({
         </div>
 
         {!hasSession ? (
-          <div className="text-center">
-            <p className="mb-4 text-sm text-foreground/80">
-              Melde dich an, um Videos zu Playlists hinzuzufügen.
-            </p>
-            <Link
-              href="/login"
-              className="inline-block rounded-md bg-brand px-4 py-2 text-sm font-medium text-neutral-900 hover:bg-brand-hover"
-              onClick={onClose}
-            >
-              Anmelden
-            </Link>
-          </div>
+          <AuthNotice reason="Videos in Playlists sammeln" onNavigate={onClose} />
         ) : playlists.isPending ? (
           <p className="text-sm text-muted">Lädt …</p>
         ) : (playlists.data?.length ?? 0) === 0 ? (
@@ -943,18 +945,7 @@ function ReportDialog({
         </div>
 
         {!hasSession ? (
-          <div className="text-center">
-            <p className="mb-4 text-sm text-foreground/80">
-              Melde dich an, um Videos zu melden.
-            </p>
-            <Link
-              href="/login"
-              className="inline-block rounded-md bg-brand px-4 py-2 text-sm font-medium text-neutral-900 hover:bg-brand-hover"
-              onClick={onClose}
-            >
-              Anmelden
-            </Link>
-          </div>
+          <AuthNotice reason="Videos melden" onNavigate={onClose} />
         ) : done ? (
           <div className="py-4 text-center">
             <Icon name="check" size={28} className="mx-auto mb-2 text-brand" />
@@ -1161,14 +1152,8 @@ function CommentsSheet({
             )}
           </form>
         ) : (
-          <div className="border-t border-border p-4 text-center">
-            <Link
-              href="/login"
-              onClick={onClose}
-              className="inline-block rounded-md bg-brand px-4 py-2 text-sm font-medium text-neutral-900 hover:bg-brand-hover"
-            >
-              Anmelden um zu kommentieren
-            </Link>
+          <div className="border-t border-border p-4">
+            <AuthNotice reason="Kommentare schreiben" onNavigate={onClose} />
           </div>
         )}
       </div>

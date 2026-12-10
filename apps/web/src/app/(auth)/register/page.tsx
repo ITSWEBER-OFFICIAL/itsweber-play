@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { authHref, safeNext } from "@/lib/auth-prompt";
 import { signUp } from "@/lib/auth-client";
 import { authErrorText } from "@/lib/auth-errors";
 
@@ -31,6 +32,12 @@ export default function RegisterPage() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
+  // Rücksprung aus dem Konto-Hinweis (?next=…). Ohne useSearchParams, damit
+  // die Seite keine Suspense-Grenze braucht.
+  const [next, setNext] = useState("/");
+  useEffect(() => {
+    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -63,7 +70,7 @@ export default function RegisterPage() {
       setError(authErrorText(err, "Registrierung fehlgeschlagen. Bitte erneut versuchen."));
       return;
     }
-    router.push("/");
+    router.push(next);
     router.refresh();
   }
 
@@ -73,7 +80,7 @@ export default function RegisterPage() {
         <h1 className="text-2xl font-semibold">Account erstellen</h1>
         <p className="text-sm text-muted">
           Schon dabei?{" "}
-          <Link href="/login" className="text-brand hover:underline">
+          <Link href={authHref("/login", next)} className="text-brand hover:underline">
             Anmelden
           </Link>
         </p>
