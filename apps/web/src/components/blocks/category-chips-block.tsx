@@ -27,7 +27,11 @@ export function CategoryChipsBlock({ config }: { config: ChipsConfig }) {
         icon: (c.icon as IconName | null) ?? null,
         href: `/category/${c.slug}`,
       }))
-    : (config.items ?? []).map((i) => ({
+    : (config.items ?? [])
+        // „Alle“ ist immer der erste Chip, ein gleichnamiger Eintrag aus der
+        // Block-Konfiguration würde ihn doppeln.
+        .filter((i) => i.trim().toLowerCase() !== "alle")
+        .map((i) => ({
         key: i,
         label: i,
         icon: null as IconName | null,

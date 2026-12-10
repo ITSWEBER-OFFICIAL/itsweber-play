@@ -7,6 +7,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SiteSidebar } from "@/components/site-sidebar";
 import { ThemeSync } from "@/components/theme-sync";
 import { Toaster } from "@/components/toaster";
 import { AuthPrompt } from "@/components/auth-prompt";
@@ -121,7 +122,11 @@ export default async function RootLayout({
           )}
           {/* flex-1-Wrapper: Body ist flex-col mit min-h-screen → Content dehnt
               sich bis zum Footer, Footer sitzt immer am unteren Viewport-Rand. */}
-          <div className="flex-1">{children}</div>
+          {/* Seitenleiste links (ab Tablet), Inhalt rechts daneben. */}
+          <div className="flex flex-1">
+            {!isWizardRoute && <SiteSidebar />}
+            <div className="min-w-0 flex-1">{children}</div>
+          </div>
           {!isWizardRoute && <SiteFooter />}
           {!isWizardRoute && <CookieBanner />}
           {!isWizardRoute && <OnboardingTour />}
